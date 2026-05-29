@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Senders 20 to 9s — Live Stemmen Tracker</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #0f0f0f; color: #fff; min-height: 100vh; padding: 24px 16px; }
+  h1 { font-size: 20px; font-weight: 600; margin-bottom: 4px; }
+  .sub { font-size: 13px; color: #888; margin-bottom: 20px; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
+  .meta { }
+  .controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #1D9E75; display: inline-block; margin-right: 6px; }
+  .dot.loading { background: #EF9F27; animation: blink .7s infinite; }
+  .dot.error { background: #E24B4A; animation: none; }
+  @keyframes blink { 0%,100%{opacity:1}50%{opacity:.2} }
+  .status-txt { font-size: 13px; color: #aaa; }
+  button { background: #1a1a1a; border: 1px solid #333; color: #fff; padding: 8px 16px; border-radius: 8px; cursor: pointer; font-size: 13px; display: flex; align-items: center; gap: 6px; transition: background .15s; }
+  button:hover { background: #222; }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  .auto-label { font-size: 13px; color: #aaa; display: flex; align-items: center; gap: 8px; }
+  input[type=checkbox] { accent-color: #1D9E75; width: 15px; height: 15px; cursor: pointer; }
+  .interval-select { background: #1a1a1a; border: 1px solid #333; color: #fff; padding: 5px 8px; border-radius: 6px; font-size: 13px; cursor: pointer; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-bottom: 20px; }
+  .stat { background: #1a1a1a; border: 1px solid #222; border-radius: 10px; padding: 12px; }
+  .stat-label { font-size: 11px; color: #666; margin-bottom: 4px; }
+  .stat-val { font-size: 20px; font-weight: 600; }
+  .legend { display: flex; gap: 14px; font-size: 12px; color: #666; margin-bottom: 14px; flex-wrap: wrap; }
+  .ld { width: 10px; height: 10px; border-radius: 2px; display: inline-block; margin-right: 4px; vertical-align: middle; }
+  .search-wrap { margin-bottom: 14px; }
+  input[type=text] { background: #1a1a1a; border: 1px solid #333; color: #fff; padding: 8px 12px; border-radius: 8px; font-size: 13px; width: 100%; max-width: 280px; outline: none; }
+  input[type=text]:focus { border-color: #555; }
+  .list { display: flex; flex-direction: column; gap: 4px; }
+  .row { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
+  .rk { font-size: 12px; font-weight: 600; color: #555; min-width: 26px; text-align: right; }
+  .rk.g { color: #EF9F27; }
+  .nm { font-size: 13px; color: #ddd; min-width: 170px; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .nm a { color: #ddd; text-decoration: none; }
+  .nm a:hover { color: #fff; text-decoration: underline; }
+  .bw { flex: 1; background: #1a1a1a; border-radius: 3px; height: 22px; overflow: hidden; }
+  .bf { height: 100%; border-radius: 3px; display: flex; align-items: center; justify-content: flex-end; padding-right: 8px; font-size: 11px; font-weight: 600; color: #fff; min-width: 34px; transition: width .5s ease; }
+  .bf.q { background: #1D9E75; }
+  .bf.n { background: #333; }
+  .chg { font-size: 11px; font-weight: 600; min-width: 36px; text-align: right; }
+  .up { color: #1D9E75; }
+  .dn { color: #E24B4A; }
+  .nc { color: #444; }
+  .div { border: none; border-top: 1px dashed #2a2a2a; margin: 8px 0; }
+  .more-btn { background: #1a1a1a; border: 1px solid #2a2a2a; color: #888; padding: 7px 16px; border-radius: 8px; cursor: pointer; font-size: 13px; margin-top: 12px; width: 100%; justify-content: center; }
+  .more-btn:hover { background: #222; color: #ccc; }
+  .timestamp { font-size: 11px; color: #444; margin-top: 14px; text-align: right; }
+  .top3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 20px; }
+  .podium { background: #1a1a1a; border: 1px solid #2a2a2a; border-radius: 12px; padding: 14px 10px; text-align: center; position: relative; }
+  .podium.p1 { border-color: #EF9F27; }
+  .podium.p2 { border-color: #888; }
+  .podium.p3 { border-color: #7A4F2A; }
+  .podium-medal { font-size: 22px; margin-bottom: 6px; }
+  .podium-name { font-size: 12px; font-weight: 600; color: #ddd; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .podium-votes { font-size: 18px; font-weight: 700; margin-top: 4px; }
+  .podium.p1 .podium-votes { color: #EF9F27; }
+  .podium.p2 .podium-votes { color: #aaa; }
+  .podium.p3 .podium-votes { color: #7A4F2A; }
+  .podium-chg { font-size: 11px; margin-top: 3px; }
+  @media (max-width: 480px) { .nm { min-width: 120px; max-width: 120px; } .top3 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="meta">
+    <h1>Senders 20 to 9s</h1>
+    <div class="sub">Live stemmen tracker — voting sluit 3 juni 2026</div>
+  </div>
+  <div class="controls">
+    <span class="status-txt"><span class="dot loading" id="dot"></span><span id="stxt">Laden...</span></span>
+    <label class="auto-label">
+      <input type="checkbox" id="autocheck" onchange="toggleAuto()"> Auto-refresh
+      <select class="interval-select" id="intsel" onchange="setInterval_()">
+        <option value="5">5s</option>
+        <option value="10">10s</option>
+        <option value="30" selected>30s</option>
+        <option value="60">60s</option>
+      </select>
+    </label>
+    <button onclick="loadData()" id="rbtn">&#x21BB; Ververs</button>
+  </div>
+</div>
+
+<div class="top3" id="podium"></div>
+
+<div class="stats" id="stats"></div>
+
+<div class="legend">
+  <span><span class="ld" style="background:#1D9E75"></span>Top 10 — gegarandeerde startplek</span>
+  <span><span class="ld" style="background:#333"></span>Overige deelnemers</span>
+  <span style="color:#1D9E75">+10</span>&nbsp;stijger&nbsp;&nbsp;<span style="color:#E24B4A">-3</span>&nbsp;daler
+</div>
+
+<div class="search-wrap">
+  <input type="text" id="search" placeholder="Zoek rider..." oninput="render()">
+</div>
+
+<div class="list" id="list"></div>
+<button class="more-btn" id="mbtn" onclick="toggleAll()">Toon alle riders ↓</button>
+<div class="timestamp" id="ts"></div>
+
+<script>
+const API = 'https://gpocjghhxpybnqxzjfcr.supabase.co/functions/v1/swift-service';
+const TOKEN = 'Bearer sb_publishable_4pbOmZR2zqvfC1xq3wUc6A_bJgi6FDz';
+
+let current = [];
+let prev = [];
+let showAll = false;
+let autoTimer = null;
+let refreshCount = 0;
+
+function now() {
+  return new Date().toLocaleTimeString('nl-NL', {hour:'2-digit',minute:'2-digit',second:'2-digit'});
+}
+
+function setStatus(state, txt) {
+  const d = document.getElementById('dot');
+  const s = document.getElementById('stxt');
+  d.className = 'dot ' + state;
+  s.textContent = txt;
+}
+
+async function loadData() {
+  document.getElementById('rbtn').disabled = true;
+  setStatus('loading', 'Ophalen...');
+  const t0 = Date.now();
+  try {
+    const res = await fetch(API, { headers: { Authorization: TOKEN } });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const json = await res.json();
+    const riders = (json.results || [])
+      .map(r => ({ name: '@' + r.video_id.toUpperCase(), raw: r.video_id, votes: r.votes }))
+      .sort((a, b) => b.votes - a.votes);
+    prev = current.length ? current : riders;
+    current = riders;
+    refreshCount++;
+    const ms = Date.now() - t0;
+    setStatus('', `Live — ${ms}ms`);
+    document.getElementById('ts').textContent = `Update #${refreshCount} om ${now()} (${ms}ms)`;
+    renderPodium();
+    renderStats();
+    render();
+  } catch (e) {
+    setStatus('error', 'Fout: ' + e.message);
+  }
+  document.getElementById('rbtn').disabled = false;
+}
+
+function renderPodium() {
+  const medals = ['🥇','🥈','🥉'];
+  const classes = ['p1','p2','p3'];
+  const pod = document.getElementById('podium');
+  pod.innerHTML = current.slice(0, 3).map((r, i) => {
+    const prevRank = prev.findIndex(p => p.raw === r.raw);
+    const diff = prevRank >= 0 ? prevRank - i : 0;
+    const chgHtml = diff !== 0 ? `<div class="podium-chg ${diff > 0 ? 'up' : 'dn'}">${diff > 0 ? '+' : ''}${diff}</div>` : '';
+    return `<div class="podium ${classes[i]}">
+      <div class="podium-medal">${medals[i]}</div>
+      <div class="podium-name">${r.name}</div>
+      <div class="podium-votes">${r.votes.toLocaleString()}</div>
+      ${chgHtml}
+    </div>`;
+  }).join('');
+}
+
+function renderStats() {
+  const total = current.reduce((s, r) => s + r.votes, 0);
+  const leader = current[0];
+  const p10 = current[9];
+  document.getElementById('stats').innerHTML = `
+    <div class="stat"><div class="stat-label">Totaal stemmen</div><div class="stat-val">${total.toLocaleString()}</div></div>
+    <div class="stat"><div class="stat-label">Deelnemers</div><div class="stat-val">${current.length}</div></div>
+    <div class="stat"><div class="stat-label">Leider</div><div class="stat-val" style="font-size:14px">${leader?.name || '-'}</div></div>
+    <div class="stat"><div class="stat-label">#10 — grens</div><div class="stat-val">${p10?.votes.toLocaleString() || '-'}</div></div>
+  `;
+}
+
+function render() {
+  const q = document.getElementById('search').value.toLowerCase();
+  let data = q ? current.filter(r => r.name.toLowerCase().includes(q) || r.raw.includes(q)) : current;
+  const list = showAll || q ? data : data.slice(0, 15);
+  const max = current[0]?.votes || 1;
+  const c = document.getElementById('list');
+  c.innerHTML = '';
+
+  list.forEach((r, i) => {
+    const globalRank = current.indexOf(r);
+    const q2 = globalRank < 10;
+    const prevRank = prev.findIndex(p => p.raw === r.raw);
+    let chg = '', chgCls = 'nc';
+    if (prev.length && prevRank >= 0 && prevRank !== globalRank) {
+      const diff = prevRank - globalRank;
+      chg = (diff > 0 ? '+' : '') + diff;
+      chgCls = diff > 0 ? 'up' : 'dn';
+    } else if (prev.length && prevRank >= 0) {
+      chg = '=';
+    }
+    const pct = Math.max(Math.round((r.votes / max) * 100), 5);
+
+    if (!q && globalRank === 10) {
+      const div = document.createElement('div');
+      div.className = 'div';
+      c.appendChild(div);
+    }
+
+    const row = document.createElement('div');
+    row.className = 'row';
+    const igLink = `https://www.instagram.com/${r.raw}/`;
+    row.innerHTML = `
+      <span class="rk${globalRank < 3 ? ' g' : ''}">${globalRank + 1}</span>
+      <span class="nm"><a href="${igLink}" target="_blank" title="Open Instagram">${r.name}</a></span>
+      <div class="bw"><div class="bf ${q2 ? 'q' : 'n'}" style="width:${pct}%">${r.votes.toLocaleString()}</div></div>
+      <span class="chg ${chgCls}">${chg}</span>`;
+    c.appendChild(row);
+  });
+
+  if (!q) {
+    document.getElementById('mbtn').style.display = '';
+    document.getElementById('mbtn').textContent = showAll ? 'Toon minder ↑' : `Toon alle ${current.length} riders ↓`;
+  } else {
+    document.getElementById('mbtn').style.display = 'none';
+  }
+}
+
+function toggleAll() {
+  showAll = !showAll;
+  render();
+}
+
+function toggleAuto() {
+  if (document.getElementById('autocheck').checked) {
+    const secs = parseInt(document.getElementById('intsel').value);
+    autoTimer = setInterval(loadData, secs * 1000);
+  } else {
+    clearInterval(autoTimer);
+    autoTimer = null;
+  }
+}
+
+function setInterval_() {
+  if (autoTimer) {
+    clearInterval(autoTimer);
+    const secs = parseInt(document.getElementById('intsel').value);
+    autoTimer = setInterval(loadData, secs * 1000);
+  }
+}
+
+loadData();
+</script>
+</body>
+</html>
